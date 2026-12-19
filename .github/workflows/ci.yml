@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+jobs:
+  server-tests:
+    name: ARNAS Server Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: arnas_admin
+          POSTGRES_PASSWORD: change_this_secret_password
+          POSTGRES_DB: arnas_db
+        ports: [ "5432:5432" ]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run Server Tests
+        env:
+          DATABASE_URL: postgresql://arnas_admin:change_this_secret_password@localhost:5432/arnas_db?schema=public
+          JWT_SECRET: arnas_super_secret_jwt_key_default_32chars_min
+          JWT_REFRESH_SECRET: arnas_super_secret_refresh_jwt_key_32chars_min
+        run: |
+          cd server
+          npm install
+          npx prisma db push --skip-generate
+          npm test
